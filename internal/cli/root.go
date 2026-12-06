@@ -10,6 +10,6 @@ func NewRootCmd() *cobra.Command {
 	}
 
 	cmd.AddCommand(newInspectCmd())
-
+	cmd.AddCommand(newAnalyzeCmd())
 	return cmd
 }
