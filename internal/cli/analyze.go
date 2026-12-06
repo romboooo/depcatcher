@@ -4,9 +4,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 
 	"github.com/romboooo/depcatcher/internal/config"
-	"github.com/romboooo/depcatcher/internal/elfscan"
+	"github.com/romboooo/depcatcher/internal/graph"
 	"github.com/romboooo/depcatcher/internal/model"
 	"github.com/romboooo/depcatcher/internal/packagejson"
 	"github.com/spf13/cobra"
@@ -30,28 +31,21 @@ func newAnalyzeCmd() *cobra.Command {
 			}
 
 			for i := range config.Sources {
-				unit, err := readSource(config.Sources[i].Path)
-				if err != nil {
-					return err
-				}
-
-				if unit.Name != "" {
-					fmt.Printf("name: %s\n", unit.Name)
-				} else {
-					fmt.Printf("source: %s\n", unit.SourcePath)
-				}
-				if unit.Version != "" {
-					fmt.Printf("version: %s\n", unit.Version)
-				}
-
-				fmt.Println("requirements:")
-				for _, req := range unit.Requirements {
-					if req.VersionConstraint == "" {
-						fmt.Printf("  %s\n", req.Name)
-					} else {
-						fmt.Printf("  %s@%s\n", req.Name, req.VersionConstraint)
+				sourcePath := config.Sources[i].Path
+				if filepath.Base(sourcePath) == "package.json" {
+					unit, err := packagejson.Read(sourcePath)
+					if err != nil {
+						return fmt.Errorf("read package.json source %q: %w", sourcePath, err)
 					}
+					printUnit(unit)
+					continue
 				}
+
+				dependencyGraph, err := graph.BuildELF(sourcePath)
+				if err != nil {
+					return fmt.Errorf("build ELF dependency graph from %q: %w", sourcePath, err)
+				}
+				printGraph(dependencyGraph)
 			}
 
 			return nil
@@ -59,18 +53,38 @@ func newAnalyzeCmd() *cobra.Command {
 	}
 }
 
-func readSource(path string) (model.Unit, error) {
-	if filepath.Base(path) == "package.json" {
-		unit, err := packagejson.Read(path)
-		if err != nil {
-			return model.Unit{}, fmt.Errorf("read package.json source %q: %w", path, err)
-		}
-		return unit, nil
+func printGraph(dependencyGraph model.Graph) {
+	ids := make([]model.UnitID, 0, len(dependencyGraph.Units))
+	for id := range dependencyGraph.Units {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+
+	for _, id := range ids {
+		printUnit(dependencyGraph.Units[id])
+	}
+}
+
+func printUnit(unit model.Unit) {
+	if unit.Name != "" {
+		fmt.Printf("name: %s\n", unit.Name)
+	} else {
+		fmt.Printf("source: %s\n", unit.SourcePath)
+	}
+	if unit.Version != "" {
+		fmt.Printf("version: %s\n", unit.Version)
 	}
 
-	result, err := elfscan.Inspect(path)
-	if err != nil {
-		return model.Unit{}, fmt.Errorf("inspect ELF source %q: %w", path, err)
+	fmt.Println("requirements:")
+	for _, req := range unit.Requirements {
+		requirement := req.Name
+		if req.VersionConstraint != "" {
+			requirement += "@" + req.VersionConstraint
+		}
+		if req.ProviderID != "" {
+			fmt.Printf("  %s -> %s\n", requirement, req.ProviderID)
+		} else {
+			fmt.Printf("  %s\n", requirement)
+		}
 	}
-	return result.Unit, nil
 }
