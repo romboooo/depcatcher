@@ -3,8 +3,11 @@ package cli
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/romboooo/depcatcher/internal/config"
+	"github.com/romboooo/depcatcher/internal/elfscan"
+	"github.com/romboooo/depcatcher/internal/model"
 	"github.com/romboooo/depcatcher/internal/packagejson"
 	"github.com/spf13/cobra"
 )
@@ -27,23 +30,47 @@ func newAnalyzeCmd() *cobra.Command {
 			}
 
 			for i := range config.Sources {
-				unit, err := packagejson.Read(config.Sources[i].Path)
+				unit, err := readSource(config.Sources[i].Path)
 				if err != nil {
 					return err
 				}
 
-				fmt.Printf("name: %s\n", unit.Name)
+				if unit.Name != "" {
+					fmt.Printf("name: %s\n", unit.Name)
+				} else {
+					fmt.Printf("source: %s\n", unit.SourcePath)
+				}
 				if unit.Version != "" {
 					fmt.Printf("version: %s\n", unit.Version)
 				}
 
 				fmt.Println("requirements:")
 				for _, req := range unit.Requirements {
-					fmt.Printf("  %s@%s\n", req.Name, req.VersionConstraint)
+					if req.VersionConstraint == "" {
+						fmt.Printf("  %s\n", req.Name)
+					} else {
+						fmt.Printf("  %s@%s\n", req.Name, req.VersionConstraint)
+					}
 				}
 			}
 
 			return nil
 		},
 	}
+}
+
+func readSource(path string) (model.Unit, error) {
+	if filepath.Base(path) == "package.json" {
+		unit, err := packagejson.Read(path)
+		if err != nil {
+			return model.Unit{}, fmt.Errorf("read package.json source %q: %w", path, err)
+		}
+		return unit, nil
+	}
+
+	result, err := elfscan.Inspect(path)
+	if err != nil {
+		return model.Unit{}, fmt.Errorf("inspect ELF source %q: %w", path, err)
+	}
+	return result.Unit, nil
 }

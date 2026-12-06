@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"github.com/romboooo/depcatcher/internal/model"
 )
 
 type Result struct {
@@ -14,6 +16,7 @@ type Result struct {
 	Interpreter string
 	RunPath     []string
 	RPath       []string
+	Unit        model.Unit
 }
 
 func Inspect(path string) (Result, error) {
@@ -43,6 +46,21 @@ func Inspect(path string) (Result, error) {
 		return Result{}, fmt.Errorf("read dependencies of %q: %w", path, err)
 	}
 
+	regs := make([]model.Requirement, 0, len(libs))
+
+	for _, lib := range libs {
+		reg := model.Requirement{
+			Name: lib,
+			Kind: model.RuntimeLibrary,
+		}
+		regs = append(regs, reg)
+	}
+
+	unit := model.Unit{
+		SourcePath:   path,
+		Requirements: regs,
+	}
+
 	return Result{
 		Machine:     file.Machine,
 		Class:       file.Class,
@@ -50,6 +68,7 @@ func Inspect(path string) (Result, error) {
 		Interpreter: interpreter,
 		RunPath:     runPaths,
 		RPath:       rPaths,
+		Unit:        unit,
 	}, nil
 }
 

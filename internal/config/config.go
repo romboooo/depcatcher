@@ -24,8 +24,11 @@ func Read(path string) (Config, error) {
 	}
 
 	var config Config
-	if err := yaml.Unmarshal(file, &config); err != nil {
+	if err := yaml.Load(file, &config, yaml.WithKnownFields()); err != nil {
 		return Config{}, err
+	}
+	if len(config.Sources) == 0 {
+		return Config{}, fmt.Errorf("config must contain at least one source")
 	}
 
 	absPath, err := filepath.Abs(path)
