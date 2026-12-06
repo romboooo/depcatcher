@@ -8,8 +8,8 @@ type Requirement struct {
 	VersionConstraint string
 	// Kind — смысловой вид требования.
 	Kind RequirementKind
-	// ProviderID — идентификатор единицы-поставщика; nil, если поставщик ещё не найден.
-	ProviderID *UnitID
+	// ProviderID — идентификатор единицы-поставщика; пусто, если поставщик ещё не найден.
+	ProviderID UnitID
 }
 
 // RequirementKind задаёт смысловой вид требования.

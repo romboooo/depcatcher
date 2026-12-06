@@ -10,6 +10,7 @@ type Unit struct {
 	SourcePath string
 	// Requirements — прямые требования, объявленные или обнаруженные в источнике.
 	Requirements []Requirement
+	ID           UnitID
 }
 
 // UnitID идентифицирует единицу в графе.
